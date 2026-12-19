@@ -23,7 +23,32 @@
 - `OAI_LLM_MODEL` - имя модели.
 
 Для движка `deepseek` в `/home/.env` дополнительно задаются
-`DEEPSEEK` и `DS_MODEL`. Подробнее о движках -
+`DEEPSEEK` и `DS_MODEL`.
+
+Для движка `piper_http` (локальный Piper TTS в Docker) задаётся
+`PIPER_URL` - адрес сервиса, например `http://192.168.12.2:8763`; при
+нестандартной частоте голоса также `PIPER_RATE` (по умолчанию 22050).
+
+Для движка `whisper_http` (локальный Whisper ASR в Docker) задаётся
+`WHISPER_URL` - адрес сервиса, например `http://192.168.12.2:8764`.
+
+Для движка `opencode` (удалённый сервер OpenCode) задаются:
+
+- `OPENCODE_URL` - полный адрес сервера, например
+  `http://192.168.12.2:49374`;
+- `OPENCODE_PASSWORD` - пароль Basic auth;
+- `OPENCODE_MODEL` - id модели или `provider/id`;
+- `OPENCODE_PROVIDER` - провайдер модели (необязательно: движок сам
+  спросит `/api/model`);
+- `OPENCODE_USER` - пользователь Basic auth, по умолчанию `opencode`;
+- `OPENCODE_AGENT` - агент OpenCode, по умолчанию `build`;
+- `OPENCODE_ALLOW` - разрешённые действия через запятую (например
+  `home-assistant_*,webfetch,websearch,victoriametrics_*`); остальные
+  запрещаются в сессии, а Code Mode отключается.
+
+Движок выбирается в `[llm] engine` файла `/home/a_settings.ini`:
+`opencode` - через удалённый OpenCode, `openai` или `deepseek` -
+напрямую к LLM-сервису. Подробнее о движках и переключении -
 [README micro_llm](../micro_p_libs/micro_llm/README.md).
 
 Ключи можно вписать в `config/example.env` до применения патча

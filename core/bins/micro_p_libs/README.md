@@ -8,7 +8,8 @@
 ## Что умеет комплект
 
 - **Голосовой помощник.** Локальная фраза-активация, распознавание
-  речи, ответы через LLM и озвучка.
+  речи, ответы через LLM (включая удалённый OpenCode с MCP) и озвучка;
+  ошибки показываются `9 9`, красным кольцом и звуковым сигналом.
 - **Радио и музыка.** Каталог станций из m3u, поиск, последняя
   станция, исключение станций, плеер отдельным процессом.
 - **Дисплей и кольцо.** Часы, дата, смайлы, яркость, спектр музыки.
@@ -22,10 +23,10 @@
 |---|---:|---|
 | [`micro_hal`](micro_hal/README.md) | 0.2.6 | доступ к железу: дисплей, кольцо, кнопки, свет, NTP, громкость, микрофоны, динамик, Bluetooth, Wi-Fi |
 | [`micro_ww`](micro_ww/README.md) | 0.1.1 | локальное распознавание ключевой фразы без сети |
-| [`micro_asr`](micro_asr/README.md) | 0.2.2 | распознавание речи через Yandex SpeechKit, запись с микрофона и отмена записи |
-| [`micro_tts`](micro_tts/README.md) | 0.4.0 | синтез речи (Edge TTS), MP3-плеер и кэш |
-| [`micro_llm`](micro_llm/README.md) | 0.1.4 | ответы через DeepSeek, OpenAI-совместимый сервис или `fake` |
-| [`micro_ui`](micro_ui/README.md) | 0.4.1 | отдельный процесс дисплея и кольца: часы, смайлы, оверлеи, спектр музыки |
+| [`micro_asr`](micro_asr/README.md) | 0.2.3 | распознавание речи (Whisper HTTP, Yandex SpeechKit), запись с микрофона и отмена записи |
+| [`micro_tts`](micro_tts/README.md) | 0.4.1 | синтез речи (Piper HTTP, Edge TTS, Yandex), MP3-плеер и кэш |
+| [`micro_llm`](micro_llm/README.md) | 0.1.5 | ответы через DeepSeek, OpenAI-совместимый сервис, удалённый OpenCode или `fake` |
+| [`micro_ui`](micro_ui/README.md) | 0.4.2 | отдельный процесс дисплея и кольца: часы, смайлы, оверлеи, спектр музыки |
 | [`micro_radio`](micro_radio/README.md) | 0.9.3 | каталог станций, поиск, выбор, исключение и недоступность станций |
 | [`micro_player`](micro_player/README.md) | 0.17.1 | отдельный процесс плеера: потоки по URL, файлы, HLS, метаданные трека |
 | [`micro_agent`](micro_agent/README.md) | 0.1.52 | помощник: связывает ключевое слово, вопрос, ответ, радио, кнопки и настройки |
@@ -89,7 +90,11 @@
 ## Настройки и файлы в `/home`
 
 - `/home/.env` - ключи `YANDEX_API`, `OAI_LLM_API`, `OAI_LLM_URL`,
-  `OAI_LLM_MODEL`.
+  `OAI_LLM_MODEL`; для `piper_http` - `PIPER_URL`; для `whisper_http` -
+  `WHISPER_URL`; для движка `opencode` - `OPENCODE_URL`,
+  `OPENCODE_PASSWORD`, `OPENCODE_MODEL` (и при необходимости
+  `OPENCODE_USER`, `OPENCODE_PROVIDER`, `OPENCODE_AGENT`,
+  `OPENCODE_ALLOW`).
 - `/home/system.txt` - системный промпт для LLM.
 - `/home/a_settings.ini` - настройки помощника: фраза-активация, ASR,
   TTS, яркость, кнопки, радио и плеер.
