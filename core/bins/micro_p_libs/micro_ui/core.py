@@ -45,7 +45,7 @@ AUTO_POINTS = (
 )
 # Выше этого - выброс датчика, а не свет: не меняем яркость.
 MAX_LUX = 5000.0
-DEFAULT_AUTO_MIN = 20
+DEFAULT_AUTO_MIN = 50
 DEFAULT_AUTO_MAX = 100
 DEFAULT_AUTO_INTERVAL_MS = 1000
 DEFAULT_SPECTRUM_GRACE_MS = 5000

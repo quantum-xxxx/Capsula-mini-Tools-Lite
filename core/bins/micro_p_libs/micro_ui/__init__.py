@@ -11,7 +11,7 @@ from micro_ui.faces import (
 from micro_ui.ring import RingAnimator
 from micro_ui.spectrum import Spectrum
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 
 __all__ = [
     "ALIASES", "CLOCK_MODES", "FACES", "FACE_COLON", "GLYPHS",
