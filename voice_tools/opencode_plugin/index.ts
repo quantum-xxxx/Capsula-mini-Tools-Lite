@@ -5,24 +5,35 @@
 // voice_tools/say: piper синтезирует WAV, по SSH он играется на колонке.
 //
 // Настройки — options в opencode.json:
-//   script  путь к say.sh (по умолчанию
-//           /path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh
-//           или $CAPSULA_SAY_SCRIPT)
-//   enabled false — выключить озвучку
+//   script      путь к say.sh (по умолчанию
+//               /path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh
+//               или $CAPSULA_SAY_SCRIPT)
+//   enabled     false — выключить озвучку
+//   minSeconds  озвучивать, только если от начала запроса прошло
+//               больше этого времени (по умолчанию 30)
 
 const DEFAULT_SCRIPT =
   process.env.CAPSULA_SAY_SCRIPT ??
   "/path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh"
 
 const MAX_LEN = 400
+const DEFAULT_MIN_SECONDS = 30
 
 const EVENT_TYPES = [
+  "session.execution.started",
   "session.execution.succeeded",
   "session.execution.failed",
   "session.execution.interrupted",
   "permission.asked",
   "form.created",
 ]
+
+// ID сессии из события (у форм он лежит внутри form).
+function sessionIDOf(event) {
+  const data = event.data ?? {}
+  if (event.type === "form.created") return data.form?.sessionID
+  return data.sessionID
+}
 
 // Готовим текст для озвучки: убираем разметку, схлопываем пробелы.
 function clean(text) {
@@ -94,6 +105,13 @@ export default {
   async setup(ctx) {
     const script = (ctx.options && ctx.options.script) || DEFAULT_SCRIPT
     const enabled = !(ctx.options && ctx.options.enabled === false)
+    const minMillis =
+      (typeof (ctx.options && ctx.options.minSeconds) === "number"
+        ? ctx.options.minSeconds
+        : DEFAULT_MIN_SECONDS) * 1000
+
+    // Когда началось исполнение каждого запроса (sessionID -> ms).
+    const startedAt = new Map()
 
     // Последовательная очередь: не накладываем фразы друг на друга.
     let queue = Promise.resolve()
@@ -130,6 +148,23 @@ export default {
         // Плагин грузится для каждого location — озвучиваем только свои.
         const location = event.location
         if (location && location.directory !== ctx.location.directory) continue
+
+        const sessionID = sessionIDOf(event)
+        if (event.type === "session.execution.started") {
+          if (sessionID) startedAt.set(sessionID, Date.now())
+          continue
+        }
+
+        // Озвучиваем, только если запрос выполнялся дольше minSeconds:
+        // короткие ответы не стоит объявлять, пользователь ещё у экрана.
+        const started = sessionID ? startedAt.get(sessionID) : undefined
+        const terminal =
+          event.type === "session.execution.succeeded" ||
+          event.type === "session.execution.failed" ||
+          event.type === "session.execution.interrupted"
+        if (terminal && sessionID) startedAt.delete(sessionID)
+        if (started === undefined || Date.now() - started <= minMillis) continue
+
         const text = await speechFor(ctx, event)
         speak(text)
       }
