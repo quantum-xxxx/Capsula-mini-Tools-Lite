@@ -173,6 +173,9 @@ Enter; пункт `10` доступен. В строке каждого пунк
   в каталоге `voice_tools/whisper`, сервис `whisper` на
   `192.168.12.2:8764`, `POST /recognize`. Описание -
   [voice_tools/whisper/README.md](voice_tools/whisper/README.md).
+- **say** (`voice_tools/say/say.sh`): озвучивает любой текст через
+  динамик колонки — piper синтезирует WAV, по SSH он играется `paplay`.
+  Описание - [voice_tools/say/README.md](voice_tools/say/README.md).
 
 На колонке для них задаются `PIPER_URL` и `WHISPER_URL` в `/home/.env`,
 а в `/home/a_settings.ini` — `[tts] engine=piper_http` и
