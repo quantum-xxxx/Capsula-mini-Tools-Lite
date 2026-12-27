@@ -34,12 +34,36 @@ function clean(text) {
     .slice(0, MAX_LEN)
 }
 
+// Ждёт ли ассистент ответа: последнее его сообщение заканчивается
+// вопросом (или есть форма с вопросом).
+async function waitsForAnswer(ctx, sessionID) {
+  try {
+    const result = await ctx.session.context({ sessionID })
+    const messages = Array.isArray(result) ? result : (result?.data ?? [])
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const message = messages[i]
+      if (!message || message.type !== "assistant") continue
+      const text = (message.content ?? [])
+        .filter((part) => part && part.type === "text" && typeof part.text === "string")
+        .map((part) => part.text)
+        .join(" ")
+      const trimmed = text.replace(/[`*_>#\s]+$/g, "").trim()
+      return /[?？]$/.test(trimmed)
+    }
+  } catch (error) {
+    console.error("capsula-say: не удалось прочитать контекст", error)
+  }
+  return false
+}
+
 // Какое событие озвучивать и что сказать.
-function speechFor(event) {
+async function speechFor(ctx, event) {
   const data = event.data ?? {}
   switch (event.type) {
     case "session.execution.succeeded":
-      return "Задача выполнена."
+      return (await waitsForAnswer(ctx, data.sessionID))
+        ? "Ожидаю вашего ответа."
+        : "Задача выполнена."
     case "session.execution.failed":
       return "Задача завершилась с ошибкой."
     case "session.execution.interrupted":
@@ -48,7 +72,7 @@ function speechFor(event) {
       const details = clean(
         [data.message, data.action, ...(data.resources ?? [])].join(" "),
       )
-      return details ? `Нужно разрешение. ${details}` : "Нужно разрешение."
+      return details ? `Ожидаю разрешения. ${details}` : "Ожидаю разрешения."
     }
     case "form.created": {
       const form = data.form ?? {}
@@ -56,7 +80,9 @@ function speechFor(event) {
         .map((field) => field.title || field.description || field.key)
         .filter(Boolean)
       const parts = [form.title, ...fields].filter(Boolean)
-      return parts.length ? `Вопрос. ${clean(parts.join(". "))}` : "Вопрос."
+      return parts.length
+        ? `Ожидаю ответа на вопрос. ${clean(parts.join(". "))}`
+        : "Ожидаю ответа на вопрос."
     }
     default:
       return null
@@ -104,7 +130,8 @@ export default {
         // Плагин грузится для каждого location — озвучиваем только свои.
         const location = event.location
         if (location && location.directory !== ctx.location.directory) continue
-        speak(speechFor(event))
+        const text = await speechFor(ctx, event)
+        speak(text)
       }
     })().catch((error) => {
       if (!controller.signal.aborted) {
