@@ -203,8 +203,9 @@ export default {
     // Адрес для sendto берём из getaddrinfo — так нужно в MicroPython.
     // which === "question" — показать вопрос вместо часов без срока
     // (lease 0) — держится, пока не придёт ответ или новый запрос;
-    // which === "base" — убрать вопрос и вернуть постоянный режим
-    // (часы или muted), запросив его через status.
+    // which === "fin" — показать FIN после выполненной задачи на 10 минут
+    // (потом сам возвращается к постоянному режиму); which === "base" —
+    // вернуть постоянный режим (часы или muted), запросив его через status.
     const UI_SOCK =
       `import socket; ` +
       `s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); ` +
@@ -218,8 +219,9 @@ export default {
       `p=[t[11:] for t in r if t.startswith("persistent=")]; ` +
       `m=[t[5:] for t in r if t.startswith("mode=")]; ` +
       `s.sendto(("mode " + (p[0] if p else "base")).encode(), a) ` +
-      `if m and m[0] == "question" else None`
+      `if m and m[0] in ("question", "fin") else None`
     const UI_QUESTION = UI_SOCK + `s.sendto(b"mode question 0", a)`
+    const UI_FIN = UI_SOCK + `s.sendto(b"mode fin 600000", a)`
     let uiQueue = Promise.resolve()
     const ui = (which) => {
       if (!enabled || !ip) return
@@ -228,7 +230,12 @@ export default {
           const port = process.env.CAPSULA_PORT || "2222"
           const user = process.env.CAPSULA_USER || "capsula"
           const password = process.env.CAPSULA_SSH_PASSWORD ?? "mini"
-          const py = which === "question" ? UI_QUESTION : UI_RESTORE
+          const py =
+            which === "question"
+              ? UI_QUESTION
+              : which === "fin"
+                ? UI_FIN
+                : UI_RESTORE
           const remote = `micropython -c '${py}'`
           const ssh = [
             "-p", port,
@@ -300,7 +307,7 @@ export default {
         let asks = false
         if (event.type === "session.execution.succeeded") {
           asks = sessionID ? await waitsForAnswer(ctx, sessionID) : false
-          ui(asks ? "question" : "base")
+          ui(asks ? "question" : "fin")
         } else if (event.type === "session.execution.failed" ||
                    event.type === "session.execution.interrupted") {
           ui("base")

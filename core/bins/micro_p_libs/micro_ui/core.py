@@ -12,7 +12,7 @@ from micro_ui.ring import MODES as RING_MODES, RingAnimator
 PERSISTENT_MODES = ("base", "bt_mode", "netlost", "apmode",
                     "muted", "music")
 TRANSIENT_MODES = ("wake", "asr", "think", "search", "speak", "error",
-                   "question")
+                   "question", "fin")
 MODES = PERSISTENT_MODES + TRANSIENT_MODES
 CLOCK_MODES = PERSISTENT_MODES
 
@@ -25,6 +25,7 @@ MODE_LEASE_MS = {
     "speak": 180000,
     "error": 15000,
     "question": 600000,
+    "fin": 600000,
 }
 
 DEFAULT_DATE_MS = 20000

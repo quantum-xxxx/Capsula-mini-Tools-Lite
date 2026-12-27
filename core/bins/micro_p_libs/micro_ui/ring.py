@@ -88,9 +88,14 @@ MODES = {
         "interval": 40, "period_ms": 6000, "base": 10,
     },
     "question": {
-        "effect": "pair_pulse", "color": (255, 200, 0),
-        "color2": (255, 120, 0), "interval": 40,
-        "period_ms": 2040, "width": 3,
+        "effect": "triple_flash", "color": (255, 255, 0),
+        "color2": (255, 200, 0), "interval": 40,
+        "cycle_ms": 600,
+        "on_ms": ((0, 40), (80, 120), (160, 200)),
+    },
+    "fin": {
+        "effect": "pulse", "color": (0, 255, 0),
+        "interval": 40, "period_ms": 8000, "base": 10,
     },
 }
 
