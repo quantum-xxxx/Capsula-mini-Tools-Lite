@@ -5,7 +5,7 @@
 """
 
 from micro_ui.errors import UiError
-from micro_ui.faces import FACE_COLON, face_masks
+from micro_ui.faces import FACE_COLON, face_masks, word_masks
 
 
 def _int(value, name, low, high):
@@ -106,6 +106,16 @@ class Display:
         masks = face_masks(name)
         return self._lib.frame_masks(masks, value=brightness,
                                      colon=FACE_COLON)
+
+    def word(self, name="question"):
+        masks = word_masks(name)
+        return self._lib.masks(masks, colon=(False, False))
+
+    def word_frame(self, name="question", brightness=None):
+        """Кадр слова для плавного перехода (как у цифр)."""
+        masks = word_masks(name)
+        return self._lib.frame_masks(masks, value=brightness,
+                                     colon=(False, False))
 
     def clear(self):
         self._require()

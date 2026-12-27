@@ -6,12 +6,13 @@
 
 from micro_ui.display import Display
 from micro_ui.errors import UiError
-from micro_ui.faces import MODE_FACES, face_masks
+from micro_ui.faces import MODE_FACES, WORDS, face_masks
 from micro_ui.ring import MODES as RING_MODES, RingAnimator
 
 PERSISTENT_MODES = ("base", "bt_mode", "netlost", "apmode",
                     "muted", "music")
-TRANSIENT_MODES = ("wake", "asr", "think", "search", "speak", "error")
+TRANSIENT_MODES = ("wake", "asr", "think", "search", "speak", "error",
+                   "question")
 MODES = PERSISTENT_MODES + TRANSIENT_MODES
 CLOCK_MODES = PERSISTENT_MODES
 
@@ -23,6 +24,7 @@ MODE_LEASE_MS = {
     "search": 60000,
     "speak": 180000,
     "error": 15000,
+    "question": 600000,
 }
 
 DEFAULT_DATE_MS = 20000
@@ -476,6 +478,8 @@ class UiCore:
     def _draw(self, now=None):
         if self.mode in MODE_FACES:
             self._show_face(MODE_FACES[self.mode])
+        elif self.mode in WORDS:
+            self._show_frame(self.display.word_frame(self.mode))
         else:
             self._face_frame = None
             self._face_transition = None
@@ -483,7 +487,10 @@ class UiCore:
 
     def _show_face(self, name):
         """Показать лицо; при смене - плавный переход от прежнего."""
-        target = self.display.face_frame(name)
+        self._show_frame(self.display.face_frame(name))
+
+    def _show_frame(self, target):
+        """Показать кадр; при смене - плавный переход от прежнего."""
         if self._face_frame is None or self._face_frame == target:
             self.display.show_frame(target)
             self._face_frame = target

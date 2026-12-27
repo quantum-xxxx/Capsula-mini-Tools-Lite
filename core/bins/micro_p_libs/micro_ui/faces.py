@@ -20,6 +20,15 @@ GLYPHS = {
     "п": 0x33,
     "u": 0x1C,
     "U": 0x3E,
+    "H": 0x76,
+    "E": 0x79,
+    "L": 0x38,
+    "P": 0x73,
+}
+
+# Слова на четырёх разрядах для режимов-надписей.
+WORDS = {
+    "question": "HELP",
 }
 
 # Имя лица -> (левый глаз, правый глаз)
@@ -89,3 +98,11 @@ def face_masks(name):
 def face_glyphs(name):
     """Пара символов лица (для документации/тестов)."""
     return FACES[_name(name)]
+
+
+def word_masks(name):
+    """Четыре маски букв слова."""
+    word = WORDS.get(str(name).lower())
+    if not word or len(word) != 4:
+        raise UiError("неизвестное слово: {}".format(name))
+    return tuple(GLYPHS[ch] for ch in word)

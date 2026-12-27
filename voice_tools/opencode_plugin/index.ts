@@ -53,14 +53,32 @@ const EVENT_TYPES = [
   "session.execution.failed",
   "session.execution.interrupted",
   "permission.asked",
+  "permission.replied",
   "form.created",
+  "form.replied",
+  "form.cancelled",
 ]
 
 // ID сессии из события (у форм он лежит внутри form).
 function sessionIDOf(event) {
   const data = event.data ?? {}
-  if (event.type === "form.created") return data.form?.sessionID
+  if (event.type.startsWith("form.")) return data.form?.sessionID ?? data.sessionID
   return data.sessionID
+}
+
+// Запуск процесса без ожидания вывода; возвращает код выхода.
+function runProcess(args, env) {
+  if (typeof Bun !== "undefined") {
+    return Bun.spawn(args, { stdout: "ignore", stderr: "ignore", env }).exited
+  }
+  return import("node:child_process").then(
+    ({ spawn }) =>
+      new Promise((resolve, reject) => {
+        const proc = spawn(args[0], args.slice(1), { stdio: "ignore", env })
+        proc.on("exit", resolve)
+        proc.on("error", reject)
+      }),
+  )
 }
 
 // Готовим текст для озвучки: убираем разметку, схлопываем пробелы.
@@ -96,13 +114,11 @@ async function waitsForAnswer(ctx, sessionID) {
 }
 
 // Какое событие озвучивать и что сказать.
-async function speechFor(ctx, event) {
+async function speechFor(ctx, event, asks = false) {
   const data = event.data ?? {}
   switch (event.type) {
     case "session.execution.succeeded":
-      return (await waitsForAnswer(ctx, data.sessionID))
-        ? "Ожидаю вашего ответа."
-        : "Задача выполнена."
+      return asks ? "Ожидаю вашего ответа." : "Задача выполнена."
     case "session.execution.failed":
       return "Задача завершилась с ошибкой."
     case "session.execution.interrupted":
@@ -135,6 +151,10 @@ export default {
     const enabled = !(ctx.options && ctx.options.enabled === false)
     const ip = ctx.options && typeof ctx.options.ip === "string" ? ctx.options.ip : ""
     const env = ip ? { ...process.env, CAPSULA_IP: ip } : process.env
+    const hasSshpass =
+      typeof Bun !== "undefined" && typeof Bun.which === "function"
+        ? Boolean(Bun.which("sshpass"))
+        : false
     if (ctx.options && ctx.options.debug === true) debugFile = DEFAULT_DEBUG_FILE
     debug("setup", "dir=" + ctx.location.directory, "enabled=" + enabled)
     const minMillis =
@@ -148,23 +168,58 @@ export default {
       if (!enabled || !text) return
       queue = queue.then(async () => {
         try {
-          if (typeof Bun !== "undefined") {
-            const proc = Bun.spawn([script, text], {
-              stdout: "ignore",
-              stderr: "ignore",
-              env,
-            })
-            await proc.exited
-          } else {
-            const { spawn } = await import("node:child_process")
-            await new Promise((resolve, reject) => {
-              const proc = spawn(script, [text], { stdio: "ignore", env })
-              proc.on("exit", resolve)
-              proc.on("error", reject)
-            })
-          }
+          await runProcess([script, text], env)
         } catch (error) {
           console.error("capsula-say: не удалось озвучить", error)
+        }
+      })
+    }
+
+    // Команда в micro_ui на колонке: UDP 127.0.0.1:8766 через SSH.
+    // Адрес для sendto берём из getaddrinfo — так нужно в MicroPython.
+    // which === "question" — показать вопрос вместо часов на 10 минут;
+    // which === "base" — убрать вопрос и вернуть постоянный режим
+    // (часы или muted), запросив его через status.
+    const UI_SOCK =
+      `import socket; ` +
+      `s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); ` +
+      `s.settimeout(2); ` +
+      `a=socket.getaddrinfo("127.0.0.1", 8766, socket.AF_INET, ` +
+      `socket.SOCK_DGRAM)[0][-1]; `
+    const UI_RESTORE =
+      UI_SOCK +
+      `s.sendto(b"status", a); ` +
+      `r=s.recvfrom(4096)[0].decode().split(); ` +
+      `p=[t[11:] for t in r if t.startswith("persistent=")]; ` +
+      `m=[t[5:] for t in r if t.startswith("mode=")]; ` +
+      `s.sendto(("mode " + (p[0] if p else "base")).encode(), a) ` +
+      `if m and m[0] == "question" else None`
+    const UI_QUESTION = UI_SOCK + `s.sendto(b"mode question 600000", a)`
+    let uiQueue = Promise.resolve()
+    const ui = (which) => {
+      if (!enabled || !ip) return
+      uiQueue = uiQueue.then(async () => {
+        try {
+          const port = process.env.CAPSULA_PORT || "2222"
+          const user = process.env.CAPSULA_USER || "capsula"
+          const password = process.env.CAPSULA_SSH_PASSWORD ?? "mini"
+          const py = which === "question" ? UI_QUESTION : UI_RESTORE
+          const remote = `micropython -c '${py}'`
+          const ssh = [
+            "-p", port,
+            "-o", "StrictHostKeyChecking=accept-new",
+            "-o", "ConnectTimeout=5",
+            `${user}@${ip}`,
+            remote,
+          ]
+          if (password && hasSshpass) {
+            await runProcess(["sshpass", "-p", password, "ssh", ...ssh], env)
+          } else {
+            await runProcess(["ssh", ...ssh], env)
+          }
+          debug("ui", which)
+        } catch (error) {
+          console.error("capsula-say: не удалось переключить дисплей", error)
         }
       })
     }
@@ -189,7 +244,22 @@ export default {
         const sessionID = sessionIDOf(event)
         if (event.type === "session.execution.started") {
           if (sessionID) shared.startedAt.set(sessionID, Date.now())
+          ui("base")
           continue
+        }
+        if (
+          event.type === "form.replied" ||
+          event.type === "form.cancelled" ||
+          event.type === "permission.replied"
+        ) {
+          ui("base")
+          continue
+        }
+
+        // Вопрос/разрешение: дисплей колонки сразу показывает вопрос
+        // вместо часов, независимо от 30-секундного порога звука.
+        if (event.type === "form.created" || event.type === "permission.asked") {
+          ui("question")
         }
 
         // Озвучиваем, только если запрос выполнялся дольше minSeconds:
@@ -200,12 +270,22 @@ export default {
           event.type === "session.execution.failed" ||
           event.type === "session.execution.interrupted"
         if (terminal && sessionID) shared.startedAt.delete(sessionID)
+
+        let asks = false
+        if (event.type === "session.execution.succeeded") {
+          asks = sessionID ? await waitsForAnswer(ctx, sessionID) : false
+          ui(asks ? "question" : "base")
+        } else if (event.type === "session.execution.failed" ||
+                   event.type === "session.execution.interrupted") {
+          ui("base")
+        }
+
         if (started === undefined || Date.now() - started <= minMillis) {
           debug("skip", event.type, "elapsed=" + (started === undefined ? "?" : Date.now() - started))
           continue
         }
 
-        const text = await speechFor(ctx, event)
+        const text = await speechFor(ctx, event, asks)
         debug("speak", event.type, JSON.stringify(text), "dir=" + ctx.location.directory)
         speak(text)
       }
