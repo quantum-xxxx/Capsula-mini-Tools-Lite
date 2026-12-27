@@ -11,13 +11,40 @@
 //   enabled     false — выключить озвучку
 //   minSeconds  озвучивать, только если от начала запроса прошло
 //               больше этого времени (по умолчанию 30)
+//   debug       true — писать отладочный лог в /tmp/capsula-say-debug.log
 
 const DEFAULT_SCRIPT =
   process.env.CAPSULA_SAY_SCRIPT ??
   "/path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh"
 
+const DEFAULT_DEBUG_FILE = "/tmp/capsula-say-debug.log"
+let debugFile = process.env.CAPSULA_SAY_DEBUG ?? ""
+
 const MAX_LEN = 400
 const DEFAULT_MIN_SECONDS = 30
+
+// Плагин инстанцируется для каждого location в одном процессе, а события
+// приходят всем экземплярам без поля location. Поэтому состояние общее —
+// через globalThis: событие озвучивает только первый увидевший его экземпляр.
+const shared = (globalThis.__capsulaSay ??= {
+  startedAt: new Map(),
+  seen: new Set(),
+  seenOrder: [],
+})
+
+// Отладочный лог: пишем, только если задан CAPSULA_SAY_DEBUG или
+// опция debug: true.
+import { appendFileSync } from "node:fs"
+
+function debug(...args) {
+  if (!debugFile) return
+  try {
+    appendFileSync(
+      debugFile,
+      `${new Date().toISOString()} pid=${process.pid} ${args.join(" ")}\n`,
+    )
+  } catch {}
+}
 
 const EVENT_TYPES = [
   "session.execution.started",
@@ -105,13 +132,12 @@ export default {
   async setup(ctx) {
     const script = (ctx.options && ctx.options.script) || DEFAULT_SCRIPT
     const enabled = !(ctx.options && ctx.options.enabled === false)
+    if (ctx.options && ctx.options.debug === true) debugFile = DEFAULT_DEBUG_FILE
+    debug("setup", "dir=" + ctx.location.directory, "enabled=" + enabled)
     const minMillis =
       (typeof (ctx.options && ctx.options.minSeconds) === "number"
         ? ctx.options.minSeconds
         : DEFAULT_MIN_SECONDS) * 1000
-
-    // Когда началось исполнение каждого запроса (sessionID -> ms).
-    const startedAt = new Map()
 
     // Последовательная очередь: не накладываем фразы друг на друга.
     let queue = Promise.resolve()
@@ -145,27 +171,38 @@ export default {
         types: EVENT_TYPES,
         signal: controller.signal,
       })) {
-        // Плагин грузится для каждого location — озвучиваем только свои.
-        const location = event.location
-        if (location && location.directory !== ctx.location.directory) continue
+        // Один и тот же event.id видят все экземпляры плагина —
+        // обрабатываем его только один раз.
+        if (event.id) {
+          if (shared.seen.has(event.id)) continue
+          shared.seen.add(event.id)
+          shared.seenOrder.push(event.id)
+          if (shared.seenOrder.length > 1000) {
+            shared.seen.delete(shared.seenOrder.shift())
+          }
+        }
 
         const sessionID = sessionIDOf(event)
         if (event.type === "session.execution.started") {
-          if (sessionID) startedAt.set(sessionID, Date.now())
+          if (sessionID) shared.startedAt.set(sessionID, Date.now())
           continue
         }
 
         // Озвучиваем, только если запрос выполнялся дольше minSeconds:
         // короткие ответы не стоит объявлять, пользователь ещё у экрана.
-        const started = sessionID ? startedAt.get(sessionID) : undefined
+        const started = sessionID ? shared.startedAt.get(sessionID) : undefined
         const terminal =
           event.type === "session.execution.succeeded" ||
           event.type === "session.execution.failed" ||
           event.type === "session.execution.interrupted"
-        if (terminal && sessionID) startedAt.delete(sessionID)
-        if (started === undefined || Date.now() - started <= minMillis) continue
+        if (terminal && sessionID) shared.startedAt.delete(sessionID)
+        if (started === undefined || Date.now() - started <= minMillis) {
+          debug("skip", event.type, "elapsed=" + (started === undefined ? "?" : Date.now() - started))
+          continue
+        }
 
         const text = await speechFor(ctx, event)
+        debug("speak", event.type, JSON.stringify(text), "dir=" + ctx.location.directory)
         speak(text)
       }
     })().catch((error) => {
