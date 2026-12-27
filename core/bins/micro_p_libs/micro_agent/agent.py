@@ -875,7 +875,11 @@ class Agent:
         self.post(Event(ev.CANCEL))
         self.post(Event(ev.KEYWORD_DETECTED))
 
-    def _set_muted(self, muted):
+    def set_muted(self, muted, cancel=True):
+        """Включить или выключить глобальный mute."""
+        return self._set_muted(bool(muted), cancel=cancel)
+
+    def _set_muted(self, muted, cancel=True):
         if muted == self.muted:
             return self.muted
         speech = self.services.get("speech")
@@ -885,7 +889,8 @@ class Agent:
                 self._mute_return = self.state.state
             else:
                 self._mute_return = STATE_BASE
-            self.post(Event(ev.CANCEL))
+            if cancel:
+                self.post(Event(ev.CANCEL))
             self.muted = True
             if speech is not None:
                 try:
@@ -1303,6 +1308,13 @@ def main():
                  buttons=buttons, router=router, radio=radio)
     agent.on("error", lambda data: print(
         "AGENT ERROR", data.get("message")))
+
+    if settings.get_bool("agent", "mute_on_start", False):
+        try:
+            agent.set_muted(True, cancel=False)
+            print("MUTE on start")
+        except Exception as exc:
+            print("MUTE on start:", exc)
 
     print("READY")
     try:

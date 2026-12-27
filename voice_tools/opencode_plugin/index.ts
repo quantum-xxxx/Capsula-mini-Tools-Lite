@@ -31,6 +31,7 @@ const shared = (globalThis.__capsulaSay ??= {
   startedAt: new Map(),
   seen: new Set(),
   seenOrder: [],
+  agentSessions: new Set(),
 })
 
 // Отладочный лог: пишем, только если задан CAPSULA_SAY_DEBUG или
@@ -79,6 +80,29 @@ function runProcess(args, env) {
         proc.on("error", reject)
       }),
   )
+}
+
+// Сессии голосового агента колонки (micro_llm, title "micro_agent")
+// работают через тот же сервер OpenCode — их события не должны
+// переключать дисплей и озвучку.
+async function isAgentSession(ctx, sessionID) {
+  if (!sessionID) return false
+  shared.agentSessions ??= new Set()
+  if (shared.agentSessions.has(sessionID)) return true
+  try {
+    const result = await ctx.session.get({ sessionID })
+    const info = result && result.data !== undefined ? result.data : result
+    if (info && info.title === "micro_agent") {
+      shared.agentSessions.add(sessionID)
+      if (shared.agentSessions.size > 500) {
+        shared.agentSessions.delete(shared.agentSessions.values().next().value)
+      }
+      return true
+    }
+  } catch (error) {
+    console.error("capsula-say: не удалось прочитать сессию", error)
+  }
+  return false
 }
 
 // Готовим текст для озвучки: убираем разметку, схлопываем пробелы.
@@ -156,7 +180,7 @@ export default {
         ? Boolean(Bun.which("sshpass"))
         : false
     if (ctx.options && ctx.options.debug === true) debugFile = DEFAULT_DEBUG_FILE
-    debug("setup", "dir=" + ctx.location.directory, "enabled=" + enabled)
+    debug("setup", "dir=" + ctx.location.directory, "enabled=" + enabled, "ip=" + (ip || "none"))
     const minMillis =
       (typeof (ctx.options && ctx.options.minSeconds) === "number"
         ? ctx.options.minSeconds
@@ -177,7 +201,8 @@ export default {
 
     // Команда в micro_ui на колонке: UDP 127.0.0.1:8766 через SSH.
     // Адрес для sendto берём из getaddrinfo — так нужно в MicroPython.
-    // which === "question" — показать вопрос вместо часов на 10 минут;
+    // which === "question" — показать вопрос вместо часов без срока
+    // (lease 0) — держится, пока не придёт ответ или новый запрос;
     // which === "base" — убрать вопрос и вернуть постоянный режим
     // (часы или muted), запросив его через status.
     const UI_SOCK =
@@ -194,7 +219,7 @@ export default {
       `m=[t[5:] for t in r if t.startswith("mode=")]; ` +
       `s.sendto(("mode " + (p[0] if p else "base")).encode(), a) ` +
       `if m and m[0] == "question" else None`
-    const UI_QUESTION = UI_SOCK + `s.sendto(b"mode question 600000", a)`
+    const UI_QUESTION = UI_SOCK + `s.sendto(b"mode question 0", a)`
     let uiQueue = Promise.resolve()
     const ui = (which) => {
       if (!enabled || !ip) return
@@ -242,6 +267,7 @@ export default {
         }
 
         const sessionID = sessionIDOf(event)
+        if (await isAgentSession(ctx, sessionID)) continue
         if (event.type === "session.execution.started") {
           if (sessionID) shared.startedAt.set(sessionID, Date.now())
           ui("base")

@@ -155,7 +155,7 @@
 
 | Секция | Что задаёт |
 |---|---|
-| `agent` | частоту цикла, длину фразы, источник микрофона, диалог и возрастной режим |
+| `agent` | частоту цикла, длину фразы, источник микрофона, диалог, возрастной режим и mute при старте (`mute_on_start`) |
 | `ww` | модель ключевого слова, порог срабатывания, окно и паузу |
 | `asr` | движок распознавания, порог речи, тишину и минимальную длину фразы |
 | `llm` | движок (`openai`, `deepseek`, `opencode`), файл промпта, срок сессии, число ходов и параметры ответа |
@@ -218,7 +218,7 @@ LLM агент слушает следующий вопрос; выход - по
 
 | Секция | Значения по умолчанию |
 |---|---|
-| `agent` | `tick_ms=10`, `max_utterance=25.0`, `mic_source=mics`, `dialog=true`, `age_limit=120` |
+| `agent` | `tick_ms=10`, `max_utterance=25.0`, `mic_source=mics`, `dialog=true`, `age_limit=120`, `mute_on_start=false` |
 | `ww` | `model=/home/microp/micro_ww/models/алиса.json`, `threshold=0.7`, `window=5`, `cooldown_ms=1000` |
 | `asr` | `engine=yandexv1`, `threshold_db=-55`, `min_speech=0.13`, `silence=1.5` |
 | `llm` | `engine=openai`, `system_file=/home/system.txt`, `session_ttl_seconds=600`, `max_turns=6`, `max_chars=4000`, `max_tokens=650`, `temperature=0.7`, `thinking=false` |

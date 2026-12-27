@@ -338,13 +338,17 @@ class UiCore:
         """Сверить режим: применить только если он отличается.
 
         В отличие от `set_mode`, не сбрасывает анимацию кольца,
-        оверлей и часы, когда режим уже такой.
+        оверлей и часы, когда режим уже такой. Активный временный
+        режим (например, `question` от плагина) не сбивается, если
+        сверяемый режим уже совпадает с постоянным.
         """
         self._require()
         if mode not in MODES:
             raise UiError("неизвестный режим UI: {}".format(mode))
         if mode == self.mode:
             return mode
+        if self.mode in TRANSIENT_MODES and mode == self.persistent:
+            return self.mode
         return self.set_mode(mode, lease_ms=lease_ms,
                              now_ms=now_ms, now=now)
 

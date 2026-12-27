@@ -20,6 +20,7 @@ DEFAULTS = {
         "log_dir": "/home/microp/logs",
         "dialog": "true",
         "age_limit": "120",
+        "mute_on_start": "false",
     },
     "network": {
         "watchdog_ms": "30000",
@@ -159,6 +160,7 @@ BOOL_KEYS = (
     ("llm", "thinking"),
     ("keys", "enabled"),
     ("agent", "dialog"),
+    ("agent", "mute_on_start"),
     ("radio", "enabled"),
     ("radio", "auto_next"),
     ("radio", "announce"),

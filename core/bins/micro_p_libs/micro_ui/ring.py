@@ -79,9 +79,9 @@ MODES = {
         "color": (0, 150, 255), "period_ms": 4200, "base": 18,
     },
     "muted": {
-        "effect": "single", "color": (255, 60, 0),
-        "interval": 40, "period_ms": 6000, "base": 50,
-        "width": 4, "spread": 3,
+        "effect": "orbit", "color": (0, 110, 10),
+        "color2": (0, 230, 30), "interval": 40,
+        "period_ms": 7650, "base": 25, "width": 100,
     },
     "error": {
         "effect": "pulse", "color": (255, 0, 0),
