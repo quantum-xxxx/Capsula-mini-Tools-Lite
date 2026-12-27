@@ -8,6 +8,7 @@
 //   script      путь к say.sh (по умолчанию
 //               /path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh
 //               или $CAPSULA_SAY_SCRIPT)
+//   ip          адрес колонки — передаётся say.sh как CAPSULA_IP
 //   enabled     false — выключить озвучку
 //   minSeconds  озвучивать, только если от начала запроса прошло
 //               больше этого времени (по умолчанию 30)
@@ -132,6 +133,8 @@ export default {
   async setup(ctx) {
     const script = (ctx.options && ctx.options.script) || DEFAULT_SCRIPT
     const enabled = !(ctx.options && ctx.options.enabled === false)
+    const ip = ctx.options && typeof ctx.options.ip === "string" ? ctx.options.ip : ""
+    const env = ip ? { ...process.env, CAPSULA_IP: ip } : process.env
     if (ctx.options && ctx.options.debug === true) debugFile = DEFAULT_DEBUG_FILE
     debug("setup", "dir=" + ctx.location.directory, "enabled=" + enabled)
     const minMillis =
@@ -149,12 +152,13 @@ export default {
             const proc = Bun.spawn([script, text], {
               stdout: "ignore",
               stderr: "ignore",
+              env,
             })
             await proc.exited
           } else {
             const { spawn } = await import("node:child_process")
             await new Promise((resolve, reject) => {
-              const proc = spawn(script, [text], { stdio: "ignore" })
+              const proc = spawn(script, [text], { stdio: "ignore", env })
               proc.on("exit", resolve)
               proc.on("error", reject)
             })
