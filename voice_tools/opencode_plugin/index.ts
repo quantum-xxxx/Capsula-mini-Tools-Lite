@@ -5,18 +5,19 @@
 // voice_tools/say: piper синтезирует WAV, по SSH он играется на колонке.
 //
 // Настройки — options в opencode.json:
-//   script      путь к say.sh (по умолчанию
-//               /path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh
-//               или $CAPSULA_SAY_SCRIPT)
+//   script      путь к say.sh (по умолчанию ../say/say.sh относительно
+//               плагина или $CAPSULA_SAY_SCRIPT)
 //   ip          адрес колонки — передаётся say.sh как CAPSULA_IP
 //   enabled     false — выключить озвучку
 //   minSeconds  озвучивать, только если от начала запроса прошло
 //               больше этого времени (по умолчанию 30)
 //   debug       true — писать отладочный лог в /tmp/capsula-say-debug.log
 
+import { fileURLToPath } from "node:url"
+
 const DEFAULT_SCRIPT =
   process.env.CAPSULA_SAY_SCRIPT ??
-  "/path/to/Capsula-mini-Tools-Lite/voice_tools/say/say.sh"
+  fileURLToPath(new URL("../say/say.sh", import.meta.url))
 
 const DEFAULT_DEBUG_FILE = "/tmp/capsula-say-debug.log"
 let debugFile = process.env.CAPSULA_SAY_DEBUG ?? ""
