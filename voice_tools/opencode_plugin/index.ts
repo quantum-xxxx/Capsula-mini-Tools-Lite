@@ -163,12 +163,11 @@ async function speechFor(ctx, event, asks = false) {
       return "Задача завершилась с ошибкой."
     case "session.execution.interrupted":
       return "Задача прервана."
-    case "permission.asked": {
-      const details = clean(
-        [data.message, data.action, ...(data.resources ?? [])].join(" "),
-      )
-      return details ? `Ожидаю разрешения. ${details}` : "Ожидаю разрешения."
-    }
+    case "permission.asked":
+      // Не зачитываем список команд (data.resources): при sudo с
+      // несколькими командами получается длинная «простыня». Достаточно
+      // короткого объявления — детали видны в TUI, на дисплее HELP.
+      return "Ожидаю разрешения."
     case "form.created": {
       const form = data.form ?? {}
       const fields = (form.fields ?? [])
